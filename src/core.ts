@@ -18,13 +18,15 @@ import type {
   Classification,
   FetchFn,
   FixResult,
+  OrgDriftEntry,
+  OrgReport,
   OwnerType,
   PinPlan,
   PinPlanEntry,
   Verdict,
 } from "./types.js";
 
-export const VERSION = "0.1.7";
+export const VERSION = "0.1.8";
 
 const SHA_RE = /^[0-9a-f]{40}$/i;
 const VERSION_RE = /^v?\d+(\.\d+){0,2}([-.+][0-9A-Za-z.-]+)?$/i;
@@ -731,6 +733,123 @@ export function auditWorkflows(rootPath: string): AuditReport {
       "point actionpin at the repo root or at a workflows directory.";
   }
   return report;
+}
+
+/**
+ * Org-wide audit (fleet wave 2). The per-repo audit cannot see pin
+ * drift across an org: the same action pinned to different refs in
+ * different repos (checkout v4 in one, v3 in another, a full SHA in
+ * a third), where every repo looks consistent on its own. auditOrg
+ * treats each immediate subdirectory of the root as one repo,
+ * skipping subdirectories with no workflows and no scanned composite
+ * actions (they are not workflow estates), audits each with the
+ * ordinary auditWorkflows, and groups every non-local action ref by
+ * action name across repos. An action used at more than one distinct
+ * ref is drift, reported with each ref and the repos that use it.
+ *
+ * Drift is a report section, not a verdict driver: two repos pinned
+ * to different full SHAs are both PINNED, and the org verdict stays
+ * the worst per-repo verdict. Reconciling drifted pins is a human
+ * policy call; surfacing them is the tool's job.
+ */
+export function auditOrg(rootPath: string): OrgReport {
+  let rootStat;
+  try {
+    rootStat = statSync(rootPath);
+  } catch {
+    throw new Error(`Path does not exist: ${rootPath}`);
+  }
+  if (!rootStat.isDirectory()) {
+    throw new Error(`Path is not a directory: ${rootPath}`);
+  }
+  let names: string[] = [];
+  try {
+    names = readdirSync(rootPath).sort();
+  } catch {
+    names = [];
+  }
+  const repos: OrgReport["repos"] = [];
+  const byAction = new Map<string, Map<string, { classification: Classification; repos: Set<string> }>>();
+  let totalActions = 0;
+  for (const name of names) {
+    if (name === ".git" || name === "node_modules") continue;
+    const sub = join(rootPath, name);
+    let st;
+    try {
+      st = statSync(sub);
+    } catch {
+      continue;
+    }
+    if (!st.isDirectory()) continue;
+    const audit = auditWorkflows(sub);
+    const hasEstate = audit.workflows.length > 0 || (audit.composites?.length ?? 0) > 0 || audit.actions.length > 0;
+    if (!hasEstate) continue;
+    repos.push({ name, path: sub, verdict: audit.verdict, counts: audit.counts, workflows: audit.workflows.length });
+    totalActions += audit.counts.total;
+    for (const a of audit.actions) {
+      if (a.classification === "LOCAL" || !a.action) continue;
+      let refMap = byAction.get(a.action);
+      if (!refMap) {
+        refMap = new Map();
+        byAction.set(a.action, refMap);
+      }
+      let entry = refMap.get(a.ref);
+      if (!entry) {
+        entry = { classification: a.classification, repos: new Set() };
+        refMap.set(a.ref, entry);
+      }
+      entry.repos.add(name);
+    }
+  }
+  const drift: OrgDriftEntry[] = [];
+  for (const [action, refMap] of [...byAction.entries()].sort((x, y) => x[0].localeCompare(y[0]))) {
+    if (refMap.size < 2) continue;
+    drift.push({
+      action,
+      refs: [...refMap.entries()]
+        .map(([ref, e]) => ({ ref, classification: e.classification, repos: [...e.repos].sort() }))
+        .sort((x, y) => x.ref.localeCompare(y.ref)),
+    });
+  }
+  let verdict: Verdict = "PINNED";
+  if (repos.some((r) => r.verdict === "EXPOSED")) verdict = "EXPOSED";
+  else if (repos.some((r) => r.verdict === "PARTIAL")) verdict = "PARTIAL";
+  const report: OrgReport = {
+    path: rootPath,
+    verdict,
+    repos,
+    drift,
+    counts: { repos: repos.length, actions: totalActions, driftedActions: drift.length },
+    checkedAt: new Date().toISOString(),
+  };
+  if (repos.length === 0) {
+    report.note =
+      `No repos found under ${rootPath}: no immediate subdirectory carries a .github/workflows directory or a scanned composite action, ` +
+      "so nothing was audited. The verdict above covers an empty estate and is not an all-clear.";
+  }
+  return report;
+}
+
+export function renderOrgReport(report: OrgReport): string {
+  const lines: string[] = [];
+  lines.push(`actionpin org ${report.path}: ${report.verdict}`);
+  if (report.note) lines.push(`  NOTE: ${report.note}`);
+  lines.push(`  repos: ${report.counts.repos}, actions: ${report.counts.actions}, drifted actions: ${report.counts.driftedActions}`);
+  for (const r of report.repos) {
+    lines.push(`  [${r.verdict}] ${r.name}: workflows: ${r.workflows}, actions: ${r.counts.total}, pinned: ${r.counts.pinned}, mutable: ${r.counts.mutable}, branch: ${r.counts.branch}, local: ${r.counts.local}`);
+  }
+  if (report.drift.length > 0) {
+    lines.push("  pin drift across repos (same action, different refs):");
+    for (const d of report.drift) {
+      lines.push(`    ${d.action}:`);
+      for (const r of d.refs) {
+        lines.push(`      @${r.ref} (${r.classification}) in ${r.repos.join(", ")}`);
+      }
+    }
+  } else if (report.repos.length > 0) {
+    lines.push("  no pin drift: every action is used at one consistent ref across the org.");
+  }
+  return lines.join("\n");
 }
 
 function ghHeaders(): Record<string, string> {

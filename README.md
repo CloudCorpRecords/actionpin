@@ -43,6 +43,10 @@ npx @reneturcios/actionpin audit
 # Audit another path, machine readable
 npx @reneturcios/actionpin audit ~/src/my-repo --json
 
+# Audit every repo checkout under an org root and report pin drift
+# (the same action used at different refs in different repos)
+npx @reneturcios/actionpin org ~/src/my-org --json
+
 # Preview the pinning plan without writing
 npx @reneturcios/actionpin fix --dry-run
 

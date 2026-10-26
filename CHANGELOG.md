@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 (2026-10-25)
+
+- Org-wide pin drift (fleet wave 2): a new `actionpin org [path]` command and `audit_org` MCP tool. The per-repo audit cannot see drift across an org, where the same action is pinned to different refs in different repos and every repo looks consistent on its own. The org audit treats each immediate subdirectory of the root that carries workflows or scanned composite actions as one repo, audits each with the ordinary per-repo audit, and reports a drift section: every non-local action used at more than one distinct ref, naming each ref, its classification, and the repos that use it. Drift is reported, not verdicted: two repos pinned to different full SHAs are both PINNED, so the org verdict is the worst per-repo verdict and reconciling drifted pins stays a human policy call. A root with no repo subdirectories carries the same empty-estate note discipline as a per-repo audit, and a nonexistent root is a usage error. 6 new tests in test/org.test.ts, all failing against 0.1.7 first (the module had no auditOrg export). 163 tests in total.
+
 ## 0.1.7 (2026-10-23)
 
 Fix release from Round 5 validation (Swarm C, C-5). 157 tests (138 prior plus 19 new in test/round5.test.ts), every new test failed against the published 0.1.6 code first except the two kept-behavior guards (a uses word inside a quoted run value, and a dynamic flow uses), which passed before and after.

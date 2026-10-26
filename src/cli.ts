@@ -3,6 +3,7 @@
  * actionpin CLI.
  *
  *   actionpin audit [path] [--json]
+ *   actionpin org [path] [--json]
  *   actionpin fix [path] [--dry-run] [--json]
  *   actionpin mcp
  *   actionpin --version
@@ -20,7 +21,7 @@
  * and CI read through pipes, so they are exactly the consumers that were
  * silently handed a corrupt prefix and a success exit code.
  */
-import { applyPinPlan, auditWorkflows, buildPinPlan, renderPlan, renderReport, VERSION } from "./core.js";
+import { applyPinPlan, auditOrg, auditWorkflows, buildPinPlan, renderOrgReport, renderPlan, renderReport, VERSION } from "./core.js";
 
 function exitBrokenPipe(): never {
   // The reader closed the pipe before the report was delivered. A Unix
@@ -53,6 +54,7 @@ async function emit(text: string, code: number): Promise<void> {
 function usage(): never {
   console.error(`Usage:
   actionpin audit [path] [--json]
+  actionpin org [path] [--json]
   actionpin fix [path] [--dry-run] [--json]
   actionpin mcp
   actionpin --version`);
@@ -83,6 +85,11 @@ async function main(): Promise<void> {
       const [target] = positional(rest);
       const report = auditWorkflows(target ?? ".");
       const text = has(rest, "--json") ? JSON.stringify(report, null, 2) : renderReport(report);
+      await emit(text, report.verdict === "PINNED" ? 0 : 1);
+    } else if (cmd === "org") {
+      const [target] = positional(rest);
+      const report = auditOrg(target ?? ".");
+      const text = has(rest, "--json") ? JSON.stringify(report, null, 2) : renderOrgReport(report);
       await emit(text, report.verdict === "PINNED" ? 0 : 1);
     } else if (cmd === "fix") {
       const [target] = positional(rest);

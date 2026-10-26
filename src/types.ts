@@ -33,6 +33,49 @@ export interface ActionRef {
   composite?: boolean;
 }
 
+/** One repo inside an org audit: its per-repo verdict and action counts. */
+export interface OrgRepoResult {
+  name: string;
+  path: string;
+  verdict: Verdict;
+  counts: AuditReport["counts"];
+  workflows: number;
+}
+
+/** One ref an action is used at inside an org, with the repos that use it. */
+export interface OrgDriftRef {
+  ref: string;
+  classification: Classification;
+  repos: string[];
+}
+
+/** An action whose refs differ across the repos of an org. */
+export interface OrgDriftEntry {
+  action: string;
+  refs: OrgDriftRef[];
+}
+
+/**
+ * Org-wide audit (fleet wave 2): every immediate subdirectory of the
+ * root that carries workflows or composite actions is audited as one
+ * repo, and drift lists each action whose refs differ across repos.
+ * Drift is a report section, not a verdict driver: the org verdict
+ * is the worst per-repo verdict.
+ */
+export interface OrgReport {
+  path: string;
+  verdict: Verdict;
+  note?: string;
+  repos: OrgRepoResult[];
+  drift: OrgDriftEntry[];
+  counts: {
+    repos: number;
+    actions: number;
+    driftedActions: number;
+  };
+  checkedAt: string;
+}
+
 export interface AuditReport {
   path: string;
   verdict: Verdict;

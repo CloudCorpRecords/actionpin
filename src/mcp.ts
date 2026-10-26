@@ -4,7 +4,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { auditWorkflows, buildPinPlan, VERSION } from "./core.js";
+import { auditOrg, auditWorkflows, buildPinPlan, VERSION } from "./core.js";
 
 const server = new McpServer({ name: "actionpin", version: VERSION });
 
@@ -16,6 +16,18 @@ server.tool(
   },
   async ({ path }) => {
     const report = auditWorkflows(path);
+    return { content: [{ type: "text" as const, text: JSON.stringify(report, null, 2) }] };
+  },
+);
+
+server.tool(
+  "audit_org",
+  "Audit every repo under an org root (each immediate subdirectory that carries workflows is one repo) and report pin drift across the org: every action that is used at different refs in different repos, naming each ref and the repos that use it. The org verdict is the worst per-repo verdict; drift itself does not change the verdict.",
+  {
+    path: z.string().describe("Org root: a directory whose immediate subdirectories are repo checkouts"),
+  },
+  async ({ path }) => {
+    const report = auditOrg(path);
     return { content: [{ type: "text" as const, text: JSON.stringify(report, null, 2) }] };
   },
 );
