@@ -1,6 +1,14 @@
 # actionpin
 
+[![npm version](https://img.shields.io/npm/v/@reneturcios/actionpin.svg)](https://www.npmjs.com/package/@reneturcios/actionpin) [![npm downloads](https://img.shields.io/npm/dm/@reneturcios/actionpin.svg)](https://www.npmjs.com/package/@reneturcios/actionpin) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.CloudCorpRecords%2Factionpin-blue)](https://registry.modelcontextprotocol.io/)
+
 **A version tag is a promise anyone can break. A commit SHA is not.**
+
+## Quickstart
+
+```bash
+npx @reneturcios/actionpin audit
+```
 
 GitHub Actions are executable supply chain. When a workflow says `uses: actions/checkout@v4`, that tag can move. When a third-party action tag moves to a compromised commit, every workflow that trusts the tag runs the new code with that workflow's tokens. Pinning to a full 40-character commit SHA is the standard defense, and almost nobody does it consistently, because doing it by hand across every workflow is tedious and easy to get wrong.
 
@@ -137,5 +145,7 @@ MIT
 
 ---
 
-Built by [Rene Turcios](https://github.com/CloudCorpRecords) - vibe coder / agent-native dev building in public in SF. If actionpin saved you time, star this repo and [follow @CloudCorpRecords](https://github.com/CloudCorpRecords) for the next tool.
+Built by [Rene Turcios](https://github.com/CloudCorpRecords) - vibe coder / agent-native dev building in public in SF. [Follow @CloudCorpRecords](https://github.com/CloudCorpRecords) for the next tool.
 The family: [greenlight](https://github.com/CloudCorpRecords/greenlight) · [hookcheck](https://github.com/CloudCorpRecords/hookcheck) · [injectcheck](https://github.com/CloudCorpRecords/injectcheck) · [shipcheck](https://github.com/CloudCorpRecords/shipcheck) - all on npm under `@reneturcios/` and in the official MCP Registry.
+
+If actionpin saved you time, star this repo: it helps other developers find it.
